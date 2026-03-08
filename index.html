@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TRÒ CHƠI KÉO CO TRÍ TUỆ</title>
+    <style>
+        /* === RESET & BASICS === */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden; 
+            background-color: #111;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+        }
+
+        /* === LAYOUT: 3 CỘT CỐ ĐỊNH === */
+        #game-layout {
+            display: grid;
+            grid-template-columns: 1fr 1.3fr 1fr;
+            width: 100vw;
+            height: 100vh;
+            gap: 10px;
+            padding: 10px;
+            transform: scale(0.85);
+            transform-origin: center;
+        }
+
+        /* === PANELS === */
+        .panel {
+            border-radius: 24px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        #panel-t1 {
+            background: linear-gradient(135deg, #1e88e5, #0d47a1);
+            border: 4px solid #64b5f6;
+        }
+
+        #panel-t2 {
+            background: linear-gradient(135deg, #e53935, #b71c1c);
+            border: 4px solid #ef5350;
+        }
+
+        /* Frozen Effect */
+        .panel.frozen {
+            pointer-events: none;
+        }
+        
+        /* Overlay đóng băng chỉ che khuất phần câu hỏi, để chừa phần giải thích */
+        .frozen-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; 
+            height: 60%; /* Chỉ che phần trên */
+            background: rgba(135, 206, 250, 0.4);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+            color: white;
+            text-shadow: 0 0 10px #00f;
+            border-bottom: 2px solid rgba(255,255,255,0.5);
+        }
+        .panel.frozen .frozen-overlay {
+            opacity: 1;
+            visibility: visible;
+        }
+        .frozen-text {
+            font-size: 3rem;
+            font-weight: 900;
+            transform: rotate(-15deg);
+        }
+
+        .panel-header {
+            text-align: center;
+            padding: 15px 10px;
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: white;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            background: rgba(0,0,0,0.2);
+            text-shadow: 2px 2px 0 rgba(0,0,0,0.5);
+        }
+
+        .question-box {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            text-align: center;
+            color: white;
+            font-size: 1.5rem;
+            font-weight: 600;
+            line-height: 1.4;
+            background: rgba(255,255,255,0.05);
+            margin: 10px;
+            border-radius: 16px;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 10px;
+            padding: 10px;
+            height: 40%;
+            position: relative;
+        }
+
+        .option-btn {
+            background: rgba(255,255,255,0.9);
+            border: none;
+            border-radius: 16px;
+            color: #333;
+            font-size: 1.2rem;
+            font-weight: 700;
+            padding: 10px;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .option-btn:active {
+            transform: scale(0.95) translateY(4px);
+            box-shadow: 0 0px 0 rgba(0,0,0,0.2);
+        }
+
+        .option-btn.correct { background: #4caf50; color: white; transform: scale(1.05); }
+        .option-btn.wrong { background: #f44336; color: white; transform: scale(0.95); }
+        
+        .feedback-icon {
+            position: absolute;
+            font-size: 3rem;
+            opacity: 0;
+            transition: opacity 0.2s, transform 0.2s;
+            transform: scale(0.5);
+            pointer-events: none;
+        }
+        .option-btn.correct .feedback-icon, .option-btn.wrong .feedback-icon {
+            opacity: 0.8;
+            transform: scale(1);
+        }
+
+        /* Explanation Box */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .explanation-view {
+            grid-column: 1 / -1;
+            grid-row: 1 / -1;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 16px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.3);
+            z-index: 60;
+        }
+        .exp-title {
+            font-size: 1.8rem;
+            font-weight: 900;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        .exp-content {
+            font-size: 1.3rem;
+            color: #333;
+            font-weight: 600;
+            line-height: 1.5;
+        }
+
+        /* === MIDDLE AREA === */
+        #middle-area {
+            background: #f8f9fa;
+            border-radius: 24px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            border: 4px solid #ced4da;
+            overflow: hidden;
+        }
+
+        #main-header {
+            background: #2c3e50;
+            color: #f1c40f;
+            padding: 10px;
+            text-align: center;
+            font-family: 'Courier New', Courier, monospace;
+            border-bottom: 4px solid #34495e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            z-index: 10;
+        }
+        
+        #game-title {
+            font-size: 2rem;
+            font-weight: 900;
+            margin-bottom: 5px;
+            text-shadow: 2px 2px #000;
+        }
+
+        #scoreboard {
+            display: flex;
+            width: 100%;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 2rem;
+            font-weight: bold;
+            padding: 0 20px;
+        }
+
+        .score-t1 { color: #64b5f6; }
+        .score-t2 { color: #ef5350; }
+        
+        #timer-box {
+            background: #e74c3c;
+            color: white;
+            padding: 5px 20px;
+            border-radius: 20px;
+            font-size: 2.5rem;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(231, 76, 60, 0.8);
+            transition: transform 0.1s;
+        }
+        #timer-box.pulse { transform: scale(1.1); background: #c0392b; }
+
+        /* SVG Canvas */
+        #svg-container {
+            flex: 1;
+            position: relative;
+            width: 100%;
+        }
+        svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* === OVERLAYS === */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            color: white;
+            visibility: hidden;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .overlay.active {
+            visibility: visible;
+            opacity: 1;
+        }
+
+        .overlay h1 { font-size: 4rem; margin-bottom: 20px; text-transform: uppercase; text-shadow: 0 4px 10px rgba(0,0,0,0.5); text-align: center; }
+        .overlay p { font-size: 1.5rem; margin-bottom: 40px; text-align: center;}
+        
+        .big-btn {
+            background: #f1c40f;
+            color: #2c3e50;
+            border: none;
+            padding: 15px 40px;
+            font-size: 2rem;
+            font-weight: 900;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #d4ac0d;
+            transition: all 0.1s;
+        }
+        .big-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0px 0 #d4ac0d;
+        }
+
+        #audio-btn {
+            position: absolute;
+            top: 10px; right: 10px;
+            background: rgba(0,0,0,0.5);
+            border: none;
+            color: white;
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            font-size: 1.2rem;
+            cursor: pointer;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+    
+    <!-- Cấu hình MathJax để nhận diện $...$ là công thức toán học inline -->
+    <script>
+        MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']]
+            },
+            svg: {
+                fontCache: 'global'
+            }
+        };
+    </script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+
+    <div id="start-screen" class="overlay active">
+        <h1>TRÒ CHƠI KÉO CO TRÍ TUỆ</h1>
+        <p>Trả lời đúng để kéo dây về phía đội mình!</p>
+        <p style="font-size: 1.1rem; color: #ffeb3b;">Lưu ý: Trả lời sai hoặc hết thời gian sẽ bị ĐÓNG BĂNG 3 giây.<br/>Giải thích chi tiết sẽ hiện lên sau khi chọn!</p>
+        <button class="big-btn" style="margin-top: 20px;" onclick="startGame()">BẮT ĐẦU</button>
+    </div>
+
+    <div id="win-screen" class="overlay">
+        <h1 id="win-title">TEAM 1 THẮNG!</h1>
+        <button class="big-btn" onclick="resetGame()">CHƠI LẠI</button>
+    </div>
+
+    <div id="game-layout">
+        <!-- TEAM 1 -->
+        <div id="panel-t1" class="panel">
+            <div class="frozen-overlay">
+                <div class="frozen-text">BỊ ĐÓNG BĂNG!</div>
+                <div style="font-size: 3rem;">❄️</div>
+            </div>
+            <div class="panel-header">TEAM 1</div>
+            <div id="qbox-t1" class="question-box">Đang tải câu hỏi...</div>
+            <div id="opts-t1" class="options-grid"></div>
+            <div style="width: 100%; height: 5px; background: rgba(0,0,0,0.2); position: absolute; bottom: 0;">
+                <div id="prog-t1" style="width: 100%; height: 100%; background: #fff; transition: width 0.1s linear;"></div>
+            </div>
+        </div>
+
+        <!-- MIDDLE -->
+        <div id="middle-area">
+            <button id="audio-btn" onclick="toggleAudio()">🔊</button>
+            <div id="main-header">
+                <div id="game-title">TRÒ CHƠI KÉO CO TRÍ TUỆ</div>
+                <div id="scoreboard">
+                    <span class="score-t1">T1: <span id="score-t1">0</span></span>
+                    <div id="timer-box">30</div>
+                    <span class="score-t2">T2: <span id="score-t2">0</span></span>
+                </div>
+            </div>
+            
+            <div id="svg-container">
+                <svg viewBox="-400 -200 800 400" preserveAspectRatio="xMidYMid meet">
+                    <rect x="-400" y="-200" width="800" height="400" fill="#f8f9fa" />
+                    <line x1="0" y1="-200" x2="0" y2="200" stroke="#bdc3c7" stroke-width="4" stroke-dasharray="10 10"/>
+                    <circle cx="0" cy="0" r="80" fill="none" stroke="#bdc3c7" stroke-width="4" stroke-dasharray="10 10"/>
+                    
+                    <g id="movable-group">
+                        <path d="M -500 0 Q 0 10 500 0" stroke="#8d6e63" stroke-width="12" fill="none" stroke-linecap="round"/>
+                        <path d="M -500 -2 Q 0 8 500 -2" stroke="#a1887f" stroke-width="4" fill="none" stroke-linecap="round"/>
+                        
+                        <path d="M -10 -20 L 10 -20 L 5 0 L 10 20 L -10 20 L -5 0 Z" fill="#e53935" />
+                        <circle cx="0" cy="0" r="5" fill="#fff"/>
+
+                        <g transform="translate(-150, 0)">
+                            <line x1="0" y1="20" x2="-20" y2="60" stroke="#2c3e50" stroke-width="6" stroke-linecap="round"/>
+                            <line x1="0" y1="20" x2="20" y2="60" stroke="#2c3e50" stroke-width="6" stroke-linecap="round"/>
+                            <rect x="-15" y="-30" width="30" height="50" rx="10" fill="#1e88e5"/>
+                            <circle cx="0" cy="-50" r="20" fill="#ffccbc"/>
+                            <rect x="-22" y="-70" width="44" height="20" rx="5" fill="#0d47a1"/> 
+                            <path d="M -10 -15 Q 20 -10 40 0" stroke="#ffccbc" stroke-width="6" fill="none" stroke-linecap="round"/>
+                        </g>
+                        <g transform="translate(-250, 0)">
+                            <line x1="0" y1="20" x2="-20" y2="60" stroke="#2c3e50" stroke-width="6" stroke-linecap="round"/>
+                            <line x1="0" y1="20" x2="20" y2="60" stroke="#2c3e50" stroke-width="6" stroke-linecap="round"/>
+                            <rect x="-15" y="-30" width="30" height="50" rx="10" fill="#1e88e5"/>
+                            <circle cx="0" cy="-50" r="20" fill="#ffccbc"/>
+                            <path d="M -10 -15 Q 20 -10 40 0" stroke="#ffccbc" stroke-width="6" fill="none" stroke-linecap="round"/>
+                        </g>
+
+                        <g transform="translate(150, 0)">
+                            <line x1="0" y1="20" x2="-20" y2="60" stroke="#2c3e50" stroke-width="6" stroke-linecap="round"/>
+                            <line x1="0" y1="20" x2="20" y2="60" stroke="#2c3e50" stroke-width="6" stroke-linecap="round"/>
+                            <rect x="-15" y="-30" width="30" height="50" rx="10" fill="#e53935"/>
+                            <circle cx="0" cy="-50" r="20" fill="#ffccbc"/>
+                            <rect x="-22" y="-70" width="44" height="20" rx="5" fill="#b71c1c"/> 
+                            <path d="M 10 -15 Q -20 -10 -40 0" stroke="#ffccbc" stroke-width="6" fill="none" stroke-linecap="round"/>
+                        </g>
+                        <g transform="translate(250, 0)">
+                            <line x1="0" y1="20" x2="-20" y2="60" stroke="#2c3e50" stroke-width="6" stroke-linecap="round"/>
+                            <line x1="0" y1="20" x2="20" y2="60" stroke="#2c3e50" stroke-width="6" stroke-linecap="round"/>
+                            <rect x="-15" y="-30" width="30" height="50" rx="10" fill="#e53935"/>
+                            <circle cx="0" cy="-50" r="20" fill="#ffccbc"/>
+                            <path d="M 10 -15 Q -20 -10 -40 0" stroke="#ffccbc" stroke-width="6" fill="none" stroke-linecap="round"/>
+                        </g>
+                    </g>
+                    <line x1="-400" y1="60" x2="400" y2="60" stroke="#d5dbdb" stroke-width="2"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- TEAM 2 -->
+        <div id="panel-t2" class="panel">
+            <div class="frozen-overlay">
+                <div class="frozen-text">BỊ ĐÓNG BĂNG!</div>
+                <div style="font-size: 3rem;">❄️</div>
+            </div>
+            <div class="panel-header">TEAM 2</div>
+            <div id="qbox-t2" class="question-box">Đang tải câu hỏi...</div>
+            <div id="opts-t2" class="options-grid"></div>
+            <div style="width: 100%; height: 5px; background: rgba(0,0,0,0.2); position: absolute; bottom: 0;">
+                <div id="prog-t2" style="width: 100%; height: 100%; background: #fff; transition: width 0.1s linear;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // === GAME DATA WITH EXPLANATIONS ===
+        const QUESTION_BANK_JSON = [
+            { id: 1, question: "Một vật có khối lượng $m$, thể tích $V$. Khối lượng riêng của một chất được xác định bằng công thức", options: { A: "$D = m \\cdot V$", B: "$D = \\frac{V}{m}$", C: "$D = \\frac{m}{V}$", D: "$D = m + V$" }, answer: "C", explanation: "Khối lượng riêng bằng khối lượng chia cho thể tích." },
+            { id: 2, question: "Đơn vị của khối lượng riêng trong hệ SI là", options: { A: "kg", B: "kg/m³", C: "N", D: "Pa" }, answer: "B", explanation: "Theo hệ SI, đơn vị của khối lượng riêng là $\\text{kg/m}^3$." },
+            { id: 3, question: "Một vật có khối lượng 4 kg và thể tích 0,002 m³. Khối lượng riêng của vật là", options: { A: "1000 kg/m³", B: "2000 kg/m³", C: "3000 kg/m³", D: "4000 kg/m³" }, answer: "B", explanation: "$D = \\frac{m}{V} = \\frac{4}{0,002} = 2000 \\, \\text{kg/m}^3$." },
+            { id: 4, question: "Dụng cụ đo thể tích vật rắn không đều là", options: { A: "lực kế", B: "bình chia độ", C: "nhiệt kế", D: "ampe kế" }, answer: "B", explanation: "Dùng phương pháp nước dâng trong bình chia độ." },
+            { id: 5, question: "Áp suất được tính bằng công thức", options: { A: "$p = F \\cdot S$", B: "$p = \\frac{F}{S}$", C: "$p = \\frac{S}{F}$", D: "$p = F + S$" }, answer: "B", explanation: "Áp suất là lực tác dụng lên một đơn vị diện tích." },
+            { id: 6, question: "Đơn vị của áp suất trong hệ SI là", options: { A: "Newton", B: "Pascal", C: "Jun", D: "Kilogam" }, answer: "B", explanation: "$1 \\, \\text{Pa} = 1 \\, \\text{N/m}^2$." },
+            { id: 7, question: "Dao sắc cắt dễ hơn dao cùn vì", options: { A: "lực lớn hơn", B: "diện tích tiếp xúc nhỏ hơn", C: "trọng lượng lớn hơn", D: "lực ma sát nhỏ" }, answer: "B", explanation: "Diện tích nhỏ $\\rightarrow$ áp suất lớn $\\rightarrow$ cắt dễ." },
+            { id: 8, question: "Một lực có độ lớn 100 N tác dụng lên diện tích 0,5 m². Áp suất do lực gây ra là", options: { A: "200 Pa", B: "50 Pa", C: "100 Pa", D: "500 Pa" }, answer: "A", explanation: "$p = \\frac{F}{S} = \\frac{100}{0,5} = 200 \\, \\text{Pa}$." },
+            { id: 9, question: "Áp suất chất lỏng phụ thuộc vào", options: { A: "khối lượng chất lỏng", B: "diện tích đáy bình", C: "độ sâu của chất lỏng", D: "hình dạng bình" }, answer: "C", explanation: "Áp suất tăng theo độ sâu." },
+            { id: 10, question: "Một vật có khối lượng $m$, trọng lượng riêng $d$, thể tích $V$. Công thức tính độ lớn lực đẩy Archimedes tác dụng lên vật là", options: { A: "$F_A = d \\cdot V$", B: "$F_A = m \\cdot V$", C: "$F_A = \\frac{F}{V}$", D: "$F_A = d + h$" }, answer: "A", explanation: "$F_A = d \\cdot V$." },
+            { id: 11, question: "Gọi $P$ là trọng lượng của vật, $F_A$ là độ lớn của lực đẩy Archimedes tác dụng lên vật. Vật nổi khi", options: { A: "$F_A < P$", B: "$F_A > P$", C: "$F_A = 0$", D: "$F_A = \\frac{P}{2}$" }, answer: "B", explanation: "Độ lớn của lực đẩy Archimedes lớn hơn trọng lượng." },
+            { id: 12, question: "Cánh tay đòn là", options: { A: "khoảng cách từ lực đến trục quay", B: "khoảng cách giữa hai lực", C: "khoảng cách giữa hai vật", D: "khoảng cách lực đến vật" }, answer: "A", explanation: "Đây là khoảng cách vuông góc từ trục quay đến giá của lực." },
+            { id: 13, question: "Đòn bẩy cân bằng khi", options: { A: "$F_1 = F_2$", B: "$F_1 \\cdot d_1 = F_2 \\cdot d_2$", C: "$d_1 = d_2$", D: "$F_1 + F_2 = 0$" }, answer: "B", explanation: "Moment lực hai bên bằng nhau." },
+            { id: 14, question: "Vật bị nhiễm điện khi", options: { A: "nung nóng", B: "cọ xát", C: "làm lạnh", D: "nén" }, answer: "B", explanation: "Cọ xát làm electron chuyển dịch." },
+            { id: 15, question: "Dòng điện là", options: { A: "dòng electron chuyển động có hướng", B: "dòng nhiệt", C: "dòng ánh sáng", D: "dòng nguyên tử" }, answer: "A", explanation: "Electron dịch chuyển tạo dòng điện." },
+            { id: 16, question: "Nguồn điện có tác dụng", options: { A: "tạo dòng điện", B: "duy trì dòng điện", C: "tạo ánh sáng", D: "tạo nhiệt" }, answer: "B", explanation: "Nguồn điện duy trì hiệu điện thế." },
+            { id: 17, question: "Điều kiện để có dòng điện", options: { A: "mạch hở", B: "mạch kín", C: "không cần nguồn", D: "không cần dây" }, answer: "B", explanation: "Dòng điện chỉ chạy khi mạch kín." },
+            { id: 18, question: "Đơn vị cường độ dòng điện trong hệ SI là", options: { A: "Volt", B: "Ampe", C: "Pascal", D: "Jun" }, answer: "B", explanation: "Ampe (A)." },
+            { id: 19, question: "Dụng cụ đo cường độ dòng điện", options: { A: "Vôn kế", B: "Ampe kế", C: "Áp kế", D: "Lực kế" }, answer: "B", explanation: "Ampe kế đo I." },
+            { id: 20, question: "Vôn kế dùng để đo", options: { A: "dòng điện", B: "hiệu điện thế", C: "điện tích", D: "điện trở" }, answer: "B", explanation: "Vôn kế đo hiệu điện thế." },
+            { id: 21, question: "Nội năng là", options: { A: "tổng động năng và thế năng phân tử", B: "nhiệt độ vật", C: "khối lượng vật", D: "áp suất vật" }, answer: "A", explanation: "Nội năng thuộc chuyển động vi mô." },
+            { id: 22, question: "Nhiệt lượng là", options: { A: "năng lượng truyền từ nóng sang lạnh", B: "khối lượng", C: "áp suất", D: "nhiệt độ" }, answer: "A", explanation: "Là năng lượng truyền do chênh lệch nhiệt độ." },
+            { id: 23, question: "Kim loại dẫn nhiệt tốt vì", options: { A: "có nhiều electron tự do", B: "nhẹ", C: "màu sáng", D: "rắn" }, answer: "A", explanation: "Electron truyền năng lượng nhanh." },
+            { id: 24, question: "Gọi $P$ là trọng lượng của vật, $F_A$ là độ lớn của lực đẩy Archimedes tác dụng lên vật. Vật chìm khi", options: { A: "$F_A > P$", B: "$F_A < P$", C: "$F_A = P$", D: "$F_A = 0$" }, answer: "B", explanation: "Trọng lượng lớn hơn độ lớn lực đẩy Archimedes." },
+            { id: 25, question: "Một lực có độ lớn 20 N tác dụng lên diện tích 2 m². Áp suất do lực gây ra là", options: { A: "10 Pa", B: "40 Pa", C: "22 Pa", D: "2 Pa" }, answer: "A", explanation: "$p = \\frac{F}{S} = \\frac{20}{2} = 10 \\, \\text{Pa}$." }
+        ];
+
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex > 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        const WIN_THRESHOLD = 150; 
+        const PULL_STEP = 30; 
+        const PENALTY_STEP = 10; 
+        const FREEZE_TIME = 3000; 
+        const TIME_PER_Q = 30; 
+
+        let state = {
+            status: 'idle',
+            ropePos: 0,
+            targetRopePos: 0,
+            ropeVel: 0,
+            globalTimer: TIME_PER_Q,
+            teams: [
+                { id: 0, name: 'Team 1', score: 0, qIndex: 0, locked: false, qOrder: [] },
+                { id: 1, name: 'Team 2', score: 0, qIndex: 0, locked: false, qOrder: [] }
+            ]
+        };
+
+        const movableGroup = document.getElementById('movable-group');
+        const timerBox = document.getElementById('timer-box');
+        
+        function initGame() {
+            state.ropePos = 0;
+            state.targetRopePos = 0;
+            state.ropeVel = 0;
+            state.globalTimer = TIME_PER_Q;
+            
+            let order1 = Array.from({length: QUESTION_BANK_JSON.length}, (_, i) => i);
+            let order2 = Array.from({length: QUESTION_BANK_JSON.length}, (_, i) => i);
+            shuffle(order1); shuffle(order2);
+
+            state.teams[0] = { id: 0, name: 'Team 1', score: 0, qIndex: 0, locked: false, qOrder: order1 };
+            state.teams[1] = { id: 1, name: 'Team 2', score: 0, qIndex: 0, locked: false, qOrder: order2 };
+
+            updateScores();
+            renderQuestion(0);
+            renderQuestion(1);
+            timerBox.innerText = state.globalTimer;
+            document.getElementById('prog-t1').style.width = '100%';
+            document.getElementById('prog-t2').style.width = '100%';
+            
+            document.getElementById('panel-t1').classList.remove('frozen');
+            document.getElementById('panel-t2').classList.remove('frozen');
+        }
+
+        function startGame() {
+            document.getElementById('start-screen').classList.remove('active');
+            initGame();
+            state.status = 'playing';
+            startAudio();
+            requestAnimationFrame(animate);
+            startTimer();
+        }
+
+        function resetGame() {
+            document.getElementById('win-screen').classList.remove('active');
+            initGame();
+            state.status = 'playing';
+        }
+
+        function renderQuestion(teamId) {
+            const team = state.teams[teamId];
+            const qData = QUESTION_BANK_JSON[team.qOrder[team.qIndex]];
+            
+            const qBox = document.getElementById(`qbox-t${teamId+1}`);
+            qBox.innerHTML = qData.question;
+            
+            const optsContainer = document.getElementById(`opts-t${teamId+1}`);
+            optsContainer.innerHTML = '';
+
+            Object.keys(qData.options).forEach(key => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerHTML = `<span>${key}. ${qData.options[key]}</span><span class="feedback-icon"></span>`;
+                btn.onclick = () => handleAnswer(teamId, key, btn);
+                optsContainer.appendChild(btn);
+            });
+
+            if (window.MathJax) {
+                MathJax.typesetPromise([qBox, optsContainer]).catch(function (err) {
+                    console.log('MathJax error:', err.message);
+                });
+            }
+        }
+
+        function updateScores() {
+            document.getElementById('score-t1').innerText = state.teams[0].score;
+            document.getElementById('score-t2').innerText = state.teams[1].score;
+        }
+
+        // Hàm hỗ trợ hiển thị box Giải Thích
+        function showExplanation(teamId, statusType) {
+            const team = state.teams[teamId];
+            const qData = QUESTION_BANK_JSON[team.qOrder[team.qIndex]];
+            const optsContainer = document.getElementById(`opts-t${teamId+1}`);
+            
+            let titleHtml = '';
+            let borderColor = '';
+            
+            if (statusType === 'correct') {
+                titleHtml = `<div class="exp-title" style="color: #4caf50;">✓ CHÍNH XÁC!</div>`;
+                borderColor = "#4caf50";
+            } else if (statusType === 'wrong') {
+                titleHtml = `<div class="exp-title" style="color: #f44336;">✗ SAI RỒI!</div>`;
+                borderColor = "#f44336";
+            } else if (statusType === 'timeout') {
+                titleHtml = `<div class="exp-title" style="color: #f44336;">⏳ HẾT GIỜ!</div>`;
+                borderColor = "#f44336";
+            }
+
+            const expHtml = `
+                <div class="explanation-view" style="border: 4px solid ${borderColor};">
+                    ${titleHtml}
+                    <div class="exp-content">
+                        <span style="color: #1e88e5;"><b>Đáp án đúng: ${qData.answer}</b></span><br/><br/>
+                        ${qData.explanation}
+                    </div>
+                </div>
+            `;
+            
+            optsContainer.innerHTML = expHtml;
+            
+            if (window.MathJax) {
+                MathJax.typesetPromise([optsContainer]).catch(err => console.log('MathJax error:', err.message));
+            }
+        }
+
+        function handleAnswer(teamId, selectedKey, btnEl) {
+            if (state.status !== 'playing') return;
+            const team = state.teams[teamId];
+            if (team.locked) return;
+
+            team.locked = true;
+            const qData = QUESTION_BANK_JSON[team.qOrder[team.qIndex]];
+            const isCorrect = (selectedKey === qData.answer);
+            const panel = document.getElementById(`panel-t${teamId+1}`);
+
+            if (isCorrect) {
+                btnEl.classList.add('correct');
+                const pullDir = teamId === 0 ? -1 : 1;
+                state.targetRopePos += (PULL_STEP * pullDir);
+                state.ropeVel += (15 * -pullDir); 
+                playBeep(800, 'sine', 0.1);
+                
+                showExplanation(teamId, 'correct');
+                
+                setTimeout(() => {
+                    if(state.status !== 'playing') return;
+                    team.qIndex = (team.qIndex + 1) % QUESTION_BANK_JSON.length;
+                    team.locked = false;
+                    renderQuestion(teamId);
+                }, FREEZE_TIME); // Đợi 3 giây để đọc
+            } else {
+                btnEl.classList.add('wrong');
+                playBeep(100, 'sawtooth', 0.3);
+                
+                const penaltyDir = teamId === 0 ? 1 : -1;
+                state.targetRopePos += (PENALTY_STEP * penaltyDir);
+                
+                panel.classList.add('frozen');
+                showExplanation(teamId, 'wrong');
+                
+                setTimeout(() => {
+                    if(state.status !== 'playing') return;
+                    panel.classList.remove('frozen');
+                    team.qIndex = (team.qIndex + 1) % QUESTION_BANK_JSON.length;
+                    team.locked = false;
+                    renderQuestion(teamId);
+                }, FREEZE_TIME); // Đóng băng & hiện giải thích 3 giây
+            }
+
+            updateScores();
+            checkWin();
+        }
+
+        function applyTimeoutPenalty(teamId) {
+            const team = state.teams[teamId];
+            if (team.locked) return;
+            
+            team.locked = true;
+            const penaltyDir = teamId === 0 ? 1 : -1;
+            state.targetRopePos += (PENALTY_STEP * penaltyDir);
+            
+            const panel = document.getElementById(`panel-t${teamId+1}`);
+            panel.classList.add('frozen');
+            playBeep(150, 'square', 0.2);
+            
+            showExplanation(teamId, 'timeout');
+            
+            setTimeout(() => {
+                if(state.status !== 'playing') return;
+                panel.classList.remove('frozen');
+                team.qIndex = (team.qIndex + 1) % QUESTION_BANK_JSON.length;
+                team.locked = false;
+                renderQuestion(teamId);
+            }, FREEZE_TIME);
+        }
+
+        function checkWin() {
+            if (state.targetRopePos <= -WIN_THRESHOLD || state.ropePos <= -WIN_THRESHOLD) {
+                endGame(0);
+            } else if (state.targetRopePos >= WIN_THRESHOLD || state.ropePos >= WIN_THRESHOLD) {
+                endGame(1);
+            }
+        }
+
+        function endGame(winnerId) {
+            state.status = 'ended';
+            const winTitle = document.getElementById('win-title');
+            winTitle.innerText = winnerId === 0 ? "TEAM 1 CHIẾN THẮNG!" : "TEAM 2 CHIẾN THẮNG!";
+            winTitle.style.color = winnerId === 0 ? "#64b5f6" : "#ef5350";
+            document.getElementById('win-screen').classList.add('active');
+            playBeep(winnerId === 0 ? 600 : 800, 'square', 0.5, 0.5);
+        }
+
+        let timerInterval;
+        function startTimer() {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (state.status !== 'playing') return;
+                
+                state.globalTimer--;
+                timerBox.innerText = state.globalTimer;
+                
+                if(state.globalTimer <= 5) {
+                    timerBox.classList.add('pulse');
+                    setTimeout(() => timerBox.classList.remove('pulse'), 200);
+                    playBeep(400, 'square', 0.05);
+                }
+
+                const pct = (state.globalTimer / TIME_PER_Q) * 100;
+                document.getElementById('prog-t1').style.width = pct + '%';
+                document.getElementById('prog-t2').style.width = pct + '%';
+
+                if (state.globalTimer <= 0) {
+                    applyTimeoutPenalty(0);
+                    applyTimeoutPenalty(1);
+                    state.globalTimer = TIME_PER_Q;
+                }
+            }, 1000);
+        }
+
+        function animate() {
+            if (state.status === 'playing' || Math.abs(state.targetRopePos - state.ropePos) > 0.1) {
+                const tension = 0.08;
+                const friction = 0.82;
+                let force = (state.targetRopePos - state.ropePos) * tension;
+                state.ropeVel += force;
+                state.ropeVel *= friction;
+                state.ropePos += state.ropeVel;
+                let displayPos = Math.max(-250, Math.min(250, state.ropePos));
+                movableGroup.style.transform = `translate3d(${displayPos}px, 0, 0)`;
+                if (state.status === 'playing') checkWin();
+            }
+            requestAnimationFrame(animate);
+        }
+
+        let audioCtx;
+        let masterGain;
+        let isMuted = false;
+
+        function startAudio() {
+            if (audioCtx) return;
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioCtx.createGain();
+                masterGain.gain.value = 0.2;
+                masterGain.connect(audioCtx.destination);
+            } catch (e) {}
+        }
+
+        function toggleAudio() {
+            isMuted = !isMuted;
+            document.getElementById('audio-btn').innerText = isMuted ? '🔇' : '🔊';
+            if (masterGain) {
+                masterGain.gain.value = isMuted ? 0 : 0.2;
+            }
+        }
+
+        function playBeep(freq, type = 'sine', vol = 0.1, dur = 0.1) {
+            if (!audioCtx || isMuted) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start();
+            osc.stop(audioCtx.currentTime + dur);
+        }
+    </script>
+</body>
+</html>
